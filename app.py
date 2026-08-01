@@ -8,7 +8,7 @@ import tempfile
 import streamlit as st
 
 from src.config import PASTA_DADOS_EXEMPLO
-from src.i18n import LANGUAGES, t, translate_dataframe
+from src.i18n import t, translate_dataframe
 from src.leitura import arquivos_carregados, listar_arquivos
 from src.pipeline import ResultadoPipeline, processar_arquivos
 from src.relatorio import exportar_excel
@@ -43,6 +43,8 @@ st.markdown(
       .step-card { background: white; padding: 1rem 1.1rem; border: 1px solid #e5eaf2; border-radius: 14px; min-height: 120px; }
       .step-number { display:inline-block; background:#dff7f4; color:#0f766e; padding:.2rem .55rem; border-radius:999px; font-weight:700; }
       div[data-testid="stFileUploader"] { background: white; padding: 1rem; border-radius: 14px; border: 1px solid #e5eaf2; }
+      .language-label { color:#64748b; font-size:.78rem; text-align:right; margin:.1rem 0 .25rem; }
+      div[data-testid="stHorizontalBlock"]:has(.language-label) { gap:.35rem; }
       .footer { color:#64748b; font-size:.85rem; margin-top:2rem; border-top:1px solid #dde3ec; padding-top:1rem; }
     </style>
     """,
@@ -50,14 +52,29 @@ st.markdown(
 )
 
 
-with st.sidebar:
-    language_name = st.selectbox(
-        "Idioma / Language / Idioma",
-        list(LANGUAGES),
-        index=0,
-        key="language_selector",
-    )
-language = LANGUAGES[language_name]
+if "language" not in st.session_state:
+    st.session_state["language"] = "pt"
+
+language = st.session_state["language"]
+
+
+def selecionar_idioma(novo_idioma: str) -> None:
+    st.session_state["language"] = novo_idioma
+    st.rerun()
+
+
+espaco, pt_col, en_col, es_col = st.columns([12, 1, 1, 1], vertical_alignment="bottom")
+with espaco:
+    st.markdown('<div class="language-label">Idioma · Language</div>', unsafe_allow_html=True)
+with pt_col:
+    if st.button("🇧🇷", help="Português", type="primary" if language == "pt" else "secondary", key="lang_pt"):
+        selecionar_idioma("pt")
+with en_col:
+    if st.button("🇺🇸", help="English", type="primary" if language == "en" else "secondary", key="lang_en"):
+        selecionar_idioma("en")
+with es_col:
+    if st.button("🇪🇸", help="Español", type="primary" if language == "es" else "secondary", key="lang_es"):
+        selecionar_idioma("es")
 
 
 def moeda(valor: float) -> str:
