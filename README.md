@@ -88,7 +88,7 @@ Consolidação e detecção de anomalias
 ## Executar localmente
 
 ```powershell
-git clone URL_DO_REPOSITORIO
+git clone https://github.com/felipecoutinho1/datatrust-consolidador-relatorios.git
 cd consolidador-relatorios
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
