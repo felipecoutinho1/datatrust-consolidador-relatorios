@@ -125,20 +125,20 @@ def mostrar_resultado(resultado: ResultadoPipeline) -> None:
         st.caption(t(language, "rejected_caption"))
         st.dataframe(
             translate_dataframe(resultado.erros, language),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         st.markdown(f"#### {t(language, 'anomalies')}")
         st.dataframe(
             translate_dataframe(resultado.anomalias, language),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
     with auditoria:
         st.markdown(f"#### {t(language, 'log')}")
         st.dataframe(
             translate_dataframe(resultado.log, language),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         st.info(t(language, "log_info"))
@@ -146,7 +146,7 @@ def mostrar_resultado(resultado: ResultadoPipeline) -> None:
         st.markdown(f"#### {t(language, 'ready_data')}")
         st.dataframe(
             translate_dataframe(resultado.consolidado, language),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -161,7 +161,7 @@ def mostrar_resultado(resultado: ResultadoPipeline) -> None:
         file_names[language],
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 
 
@@ -207,10 +207,10 @@ with origem_upload:
 with origem_demo:
     st.markdown(f"**{t(language, 'no_files')}**")
     st.caption(t(language, "demo_caption"))
-    usar_demo = st.button(t(language, "load_demo"), use_container_width=True)
+    usar_demo = st.button(t(language, "load_demo"), width="stretch")
 
 if uploads:
-    if st.button(t(language, "process_files"), type="primary", use_container_width=True):
+    if st.button(t(language, "process_files"), type="primary", width="stretch"):
         try:
             st.session_state["resultado"] = processar_arquivos(arquivos_carregados(uploads))
         except ValueError as erro:
