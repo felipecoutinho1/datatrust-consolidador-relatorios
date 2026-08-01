@@ -1,0 +1,7 @@
+dt_venda,item,unidades,valor_unitario,responsavel,filial
+2026-02-02,SSD 1 TB,4,449.90,Diego Alves,Sudeste
+2026-02-06,Hub USB-C,6,129.90,Ana Souza,Sudeste
+2026-02-11,Suporte para notebook,5,119.00,Bruno Lima,Sul
+data_invalida,Microfone USB,2,349.90,Carla Mendes,Nordeste
+2026-02-20,Impressora,1,-1099.00,Diego Alves,Sudeste
+2026-02-25,Roteador Wi-Fi,3,329.90,,Sudeste
