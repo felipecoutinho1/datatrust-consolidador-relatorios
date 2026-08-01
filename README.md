@@ -35,6 +35,8 @@ arquivos originais.
 
 ## Principais funcionalidades
 
+- seletor global entre Português, English e Español;
+- interface, mensagens, tabelas e relatório Excel traduzidos no idioma selecionado;
 - upload simultâneo de arquivos `.csv`, `.xlsx` e `.xls`;
 - reconhecimento de aliases como `Qtd`, `Unidades`, `Preço` e `Valor Unitário`;
 - conversão segura de datas ISO e brasileiras;

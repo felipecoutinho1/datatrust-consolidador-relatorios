@@ -10,23 +10,26 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .pipeline import ResultadoPipeline
+from .i18n import COLUMN_TRANSLATIONS, SHEET_NAMES, translate_dataframe
 
 
-def exportar_excel(resultado: ResultadoPipeline, destino: Path) -> Path:
+def exportar_excel(resultado: ResultadoPipeline, destino: Path, language: str = "pt") -> Path:
     destino.parent.mkdir(parents=True, exist_ok=True)
     indicadores = pd.DataFrame(
         [(chave, valor) for chave, valor in resultado.indicadores.items()],
         columns=["indicador", "valor"],
     )
+    sheets = SHEET_NAMES[language]
+    frames = [
+        indicadores, resultado.consolidado, resultado.erros, resultado.por_periodo,
+        resultado.por_produto, resultado.anomalias, resultado.log,
+    ]
     with pd.ExcelWriter(destino, engine="openpyxl") as writer:
-        indicadores.to_excel(writer, sheet_name="Resumo", index=False)
-        resultado.consolidado.to_excel(writer, sheet_name="Dados Consolidados", index=False)
-        resultado.erros.to_excel(writer, sheet_name="Registros Rejeitados", index=False)
-        resultado.por_periodo.to_excel(writer, sheet_name="Comparação Mensal", index=False)
-        resultado.por_produto.to_excel(writer, sheet_name="Produtos", index=False)
-        resultado.anomalias.to_excel(writer, sheet_name="Anomalias", index=False)
-        resultado.log.to_excel(writer, sheet_name="Log Processamento", index=False)
-    _formatar(destino)
+        for sheet_name, dataframe in zip(sheets, frames):
+            translate_dataframe(dataframe, language).to_excel(
+                writer, sheet_name=sheet_name, index=False
+            )
+    _formatar(destino, language)
     return destino
 
 
@@ -36,7 +39,7 @@ def exportar_csvs(resultado: ResultadoPipeline, pasta: Path) -> None:
     resultado.erros.to_csv(pasta / "registros_rejeitados.csv", index=False, encoding="utf-8-sig")
 
 
-def _formatar(caminho: Path) -> None:
+def _formatar(caminho: Path, language: str) -> None:
     workbook = load_workbook(caminho)
     for planilha in workbook.worksheets:
         planilha.freeze_panes = "A2"
@@ -51,24 +54,31 @@ def _formatar(caminho: Path) -> None:
             largura = max(len(str(celula.value or "")) for celula in coluna) + 2
             planilha.column_dimensions[letra].width = min(max(largura, 12), 35)
         cabecalhos = {celula.value: celula.column for celula in planilha[1]}
-        for nome in {"data"} & cabecalhos.keys():
+        date_header = COLUMN_TRANSLATIONS[language]["data"]
+        for nome in {date_header} & cabecalhos.keys():
             for celula in planilha.iter_cols(min_col=cabecalhos[nome], max_col=cabecalhos[nome], min_row=2):
                 for item in celula:
                     item.number_format = "dd/mm/yyyy"
-        for nome in {"preco_unitario", "valor_total", "faturamento"} & cabecalhos.keys():
+        money_headers = {
+            COLUMN_TRANSLATIONS[language]["preco_unitario"],
+            COLUMN_TRANSLATIONS[language]["valor_total"],
+            COLUMN_TRANSLATIONS[language]["faturamento"],
+        }
+        for nome in money_headers & cabecalhos.keys():
             for celula in planilha.iter_cols(min_col=cabecalhos[nome], max_col=cabecalhos[nome], min_row=2):
                 for item in celula:
                     item.number_format = 'R$ #,##0.00'
-        if "variacao_faturamento_pct" in cabecalhos:
+        variation_header = COLUMN_TRANSLATIONS[language]["variacao_faturamento_pct"]
+        if variation_header in cabecalhos:
             for linha in range(2, planilha.max_row + 1):
-                planilha.cell(linha, cabecalhos["variacao_faturamento_pct"]).number_format = "0.0%"
-    resumo = workbook["Resumo"]
+                planilha.cell(linha, cabecalhos[variation_header]).number_format = "0.0%"
+    resumo = workbook[SHEET_NAMES[language][0]]
     resumo.column_dimensions["A"].width = 30
     resumo.column_dimensions["B"].width = 22
     for linha in range(2, resumo.max_row + 1):
         indicador = resumo.cell(linha, 1).value
-        if indicador == "taxa_qualidade":
+        if indicador in {"taxa de qualidade", "quality rate", "tasa de calidad"}:
             resumo.cell(linha, 2).number_format = "0.0%"
-        elif indicador == "faturamento_total":
+        elif indicador in {"faturamento total", "total revenue", "facturación total"}:
             resumo.cell(linha, 2).number_format = 'R$ #,##0.00'
     workbook.save(caminho)

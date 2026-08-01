@@ -1,21 +1,21 @@
-"""Interface web do consolidador e validador de relatórios."""
+"""Multilingual web interface for the report consolidator and validator."""
 
 from __future__ import annotations
 
 from pathlib import Path
 import tempfile
 
-import pandas as pd
 import streamlit as st
 
 from src.config import PASTA_DADOS_EXEMPLO
+from src.i18n import LANGUAGES, t, translate_dataframe
 from src.leitura import arquivos_carregados, listar_arquivos
 from src.pipeline import ResultadoPipeline, processar_arquivos
 from src.relatorio import exportar_excel
 
 
 st.set_page_config(
-    page_title="DataTrust | Validação de relatórios",
+    page_title="DataTrust",
     page_icon="✓",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -42,7 +42,6 @@ st.markdown(
       [data-testid="stMetricValue"] { font-size: 1.65rem; }
       .step-card { background: white; padding: 1rem 1.1rem; border: 1px solid #e5eaf2; border-radius: 14px; min-height: 120px; }
       .step-number { display:inline-block; background:#dff7f4; color:#0f766e; padding:.2rem .55rem; border-radius:999px; font-weight:700; }
-      .quality-good { color: #047857; font-weight: 700; }
       div[data-testid="stFileUploader"] { background: white; padding: 1rem; border-radius: 14px; border: 1px solid #e5eaf2; }
       .footer { color:#64748b; font-size:.85rem; margin-top:2rem; border-top:1px solid #dde3ec; padding-top:1rem; }
     </style>
@@ -51,65 +50,115 @@ st.markdown(
 )
 
 
+with st.sidebar:
+    language_name = st.selectbox(
+        "Idioma / Language / Idioma",
+        list(LANGUAGES),
+        index=0,
+        key="language_selector",
+    )
+language = LANGUAGES[language_name]
+
+
 def moeda(valor: float) -> str:
+    if language == "en":
+        return f"R$ {valor:,.2f}"
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def gerar_download(resultado: ResultadoPipeline) -> bytes:
     with tempfile.TemporaryDirectory() as pasta:
-        caminho = exportar_excel(resultado, Path(pasta) / "relatorio_consolidado.xlsx")
+        caminho = exportar_excel(
+            resultado,
+            Path(pasta) / "relatorio_consolidado.xlsx",
+            language=language,
+        )
         return caminho.read_bytes()
 
 
 def mostrar_resultado(resultado: ResultadoPipeline) -> None:
-    st.markdown("### Visão executiva")
+    st.markdown(f"### {t(language, 'executive')}")
     colunas = st.columns(5)
-    colunas[0].metric("Arquivos", resultado.indicadores["arquivos_processados"])
-    colunas[1].metric("Registros válidos", resultado.indicadores["registros_validos"])
-    colunas[2].metric("Rejeitados", resultado.indicadores["registros_rejeitados"])
-    colunas[3].metric("Qualidade", f"{resultado.indicadores['taxa_qualidade']:.1%}")
+    colunas[0].metric(t(language, "files"), resultado.indicadores["arquivos_processados"])
+    colunas[1].metric(t(language, "valid_records"), resultado.indicadores["registros_validos"])
+    colunas[2].metric(t(language, "rejected"), resultado.indicadores["registros_rejeitados"])
+    colunas[3].metric(t(language, "quality"), f"{resultado.indicadores['taxa_qualidade']:.1%}")
     faturamento_mil = resultado.indicadores["faturamento_total"] / 1_000
-    colunas[4].metric("Faturamento", f"R$ {faturamento_mil:.1f}k".replace(".", ","), help=moeda(resultado.indicadores["faturamento_total"]))
+    suffix = "k"
+    compact_value = f"R$ {faturamento_mil:.1f}{suffix}"
+    if language != "en":
+        compact_value = compact_value.replace(".", ",")
+    colunas[4].metric(
+        t(language, "revenue"),
+        compact_value,
+        help=moeda(resultado.indicadores["faturamento_total"]),
+    )
 
     qualidade = resultado.indicadores["taxa_qualidade"]
     if qualidade >= 0.9:
-        st.success("Qualidade alta: pelo menos 90% dos registros passaram pelas regras.")
+        st.success(t(language, "quality_high"))
     elif qualidade >= 0.7:
-        st.warning("Qualidade moderada: revise os registros rejeitados antes de usar a base.")
+        st.warning(t(language, "quality_medium"))
     else:
-        st.error("Qualidade baixa: a base exige correções antes da análise.")
+        st.error(t(language, "quality_low"))
 
     painel, qualidade_tab, auditoria, dados = st.tabs(
-        ["Painel", "Qualidade dos dados", "Auditoria", "Dados consolidados"]
+        [
+            t(language, "dashboard"),
+            t(language, "data_quality"),
+            t(language, "audit"),
+            t(language, "consolidated_data"),
+        ]
     )
     with painel:
         esquerda, direita = st.columns([1.15, 1])
         with esquerda:
-            st.markdown("#### Faturamento mensal")
+            st.markdown(f"#### {t(language, 'monthly_revenue')}")
             mensal = resultado.por_periodo.set_index("periodo")["faturamento"]
             st.bar_chart(mensal, color="#168f8b", height=330)
         with direita:
-            st.markdown("#### Produtos por faturamento")
+            st.markdown(f"#### {t(language, 'products_revenue')}")
             produtos = resultado.por_produto.head(8).set_index("produto")["faturamento"]
             st.bar_chart(produtos, horizontal=True, color="#2f6da1", height=330)
     with qualidade_tab:
-        st.markdown("#### Registros rejeitados e motivo")
-        st.caption("Cada linha mantém o arquivo e o número da linha original para facilitar a correção.")
-        st.dataframe(resultado.erros, use_container_width=True, hide_index=True)
-        st.markdown("#### Vendas sinalizadas como anomalias")
-        st.dataframe(resultado.anomalias, use_container_width=True, hide_index=True)
+        st.markdown(f"#### {t(language, 'rejected_title')}")
+        st.caption(t(language, "rejected_caption"))
+        st.dataframe(
+            translate_dataframe(resultado.erros, language),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.markdown(f"#### {t(language, 'anomalies')}")
+        st.dataframe(
+            translate_dataframe(resultado.anomalias, language),
+            use_container_width=True,
+            hide_index=True,
+        )
     with auditoria:
-        st.markdown("#### Log por arquivo")
-        st.dataframe(resultado.log, use_container_width=True, hide_index=True)
-        st.info("O log mostra quais arquivos foram lidos e quantas linhas foram aceitas ou rejeitadas.")
+        st.markdown(f"#### {t(language, 'log')}")
+        st.dataframe(
+            translate_dataframe(resultado.log, language),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.info(t(language, "log_info"))
     with dados:
-        st.markdown("#### Base pronta para análise")
-        st.dataframe(resultado.consolidado, use_container_width=True, hide_index=True)
+        st.markdown(f"#### {t(language, 'ready_data')}")
+        st.dataframe(
+            translate_dataframe(resultado.consolidado, language),
+            use_container_width=True,
+            hide_index=True,
+        )
 
+    file_names = {
+        "pt": "relatorio_consolidado.xlsx",
+        "en": "consolidated_report.xlsx",
+        "es": "informe_consolidado.xlsx",
+    }
     st.download_button(
-        "Baixar relatório auditável",
+        t(language, "download"),
         gerar_download(resultado),
-        "relatorio_consolidado.xlsx",
+        file_names[language],
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         type="primary",
         use_container_width=True,
@@ -118,49 +167,54 @@ def mostrar_resultado(resultado: ResultadoPipeline) -> None:
 
 with st.sidebar:
     st.markdown("## DataTrust")
-    st.caption("Consolidação e qualidade de dados")
+    st.caption(t(language, "sidebar_subtitle"))
     st.markdown("---")
-    st.markdown("**O sistema verifica**")
-    st.markdown("✓ Cabeçalhos diferentes  \n✓ Datas e moedas  \n✓ Campos obrigatórios  \n✓ Duplicidades  \n✓ Valores fora do padrão")
+    st.markdown(f"**{t(language, 'system_checks')}**")
+    checks = ["check_headers", "check_dates", "check_required", "check_duplicates", "check_outliers"]
+    st.markdown("  \n".join(f"✓ {t(language, key)}" for key in checks))
     st.markdown("---")
-    st.caption("Projeto demonstrativo desenvolvido em Python, pandas e Streamlit.")
+    st.caption(t(language, "built_with"))
 
 st.markdown(
-    """
+    f"""
     <section class="hero">
-      <div class="eyebrow">Automação de qualidade de dados</div>
-      <h1>Consolidador e validador de relatórios</h1>
-      <p>Transforme arquivos CSV e Excel inconsistentes em uma base única, validada e rastreável — pronta para análise e auditoria.</p>
+      <div class="eyebrow">{t(language, 'eyebrow')}</div>
+      <h1>{t(language, 'hero_title')}</h1>
+      <p>{t(language, 'hero_text')}</p>
     </section>
     """,
     unsafe_allow_html=True,
 )
 
 passos = st.columns(3)
-passos[0].markdown('<div class="step-card"><span class="step-number">1</span><h4>Envie os relatórios</h4><p>Selecione vários arquivos CSV ou Excel, mesmo com cabeçalhos diferentes.</p></div>', unsafe_allow_html=True)
-passos[1].markdown('<div class="step-card"><span class="step-number">2</span><h4>Valide automaticamente</h4><p>O sistema padroniza os dados e separa erros com justificativa.</p></div>', unsafe_allow_html=True)
-passos[2].markdown('<div class="step-card"><span class="step-number">3</span><h4>Baixe o resultado</h4><p>Receba um Excel auditável com indicadores, dados válidos e rejeições.</p></div>', unsafe_allow_html=True)
+for position, column in enumerate(passos, start=1):
+    column.markdown(
+        f'<div class="step-card"><span class="step-number">{position}</span>'
+        f'<h4>{t(language, f"step{position}_title")}</h4>'
+        f'<p>{t(language, f"step{position}_text")}</p></div>',
+        unsafe_allow_html=True,
+    )
 
-st.markdown("### Começar processamento")
+st.markdown(f"### {t(language, 'start')}")
 origem_upload, origem_demo = st.columns([2.2, 1])
 with origem_upload:
     uploads = st.file_uploader(
-        "Arquivos de vendas",
+        t(language, "sales_files"),
         type=["csv", "xlsx", "xls"],
         accept_multiple_files=True,
-        help="Os arquivos devem conter data, produto, quantidade, preço, vendedor e região, ainda que os nomes das colunas sejam diferentes.",
+        help=t(language, "upload_help"),
     )
 with origem_demo:
-    st.markdown("**Ainda não tem arquivos?**")
-    st.caption("Use os três relatórios inconsistentes incluídos no projeto.")
-    usar_demo = st.button("Carregar demonstração", use_container_width=True)
+    st.markdown(f"**{t(language, 'no_files')}**")
+    st.caption(t(language, "demo_caption"))
+    usar_demo = st.button(t(language, "load_demo"), use_container_width=True)
 
 if uploads:
-    if st.button("Processar arquivos enviados", type="primary", use_container_width=True):
+    if st.button(t(language, "process_files"), type="primary", use_container_width=True):
         try:
             st.session_state["resultado"] = processar_arquivos(arquivos_carregados(uploads))
         except ValueError as erro:
-            st.error(str(erro))
+            st.error(f"{t(language, 'processing_error')}: {erro}")
 elif usar_demo:
     st.session_state["resultado"] = processar_arquivos(listar_arquivos(PASTA_DADOS_EXEMPLO))
 
@@ -168,4 +222,7 @@ if "resultado" in st.session_state:
     st.markdown("---")
     mostrar_resultado(st.session_state["resultado"])
 
-st.markdown('<div class="footer">Dados processados localmente durante a sessão. Nenhum arquivo é armazenado pela aplicação.</div>', unsafe_allow_html=True)
+st.markdown(
+    f'<div class="footer">{t(language, "footer")}</div>',
+    unsafe_allow_html=True,
+)
