@@ -5,6 +5,8 @@ em uma base única, validada e rastreável. O projeto automatiza um processo que
 além de tabelas dinâmicas: leitura de layouts diferentes, regras de qualidade,
 separação de rejeições, detecção de anomalias e auditoria por arquivo.
 
+**[Acessar demonstração online](https://datatrust-relatorios.streamlit.app/)**
+
 ![Tela inicial da aplicação](docs/images/capa.png)
 
 ## Demonstração
