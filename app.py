@@ -53,7 +53,7 @@ st.markdown(
 
 
 if "language" not in st.session_state:
-    st.session_state["language"] = "pt"
+    st.session_state["language"] = "en"
 
 language = st.session_state["language"]
 
